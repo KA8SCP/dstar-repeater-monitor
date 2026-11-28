@@ -22,7 +22,7 @@ Web-based monitoring for D-STAR DPLUS gateways, BrandMeister DMR, and Pi-Star mu
 
 ## Monitored repeaters
 
-The fourteen cards appear in this order:
+The fifteen cards appear in this order:
 
 | Repeater | Type | Dashboard |
 |---|---|---|
@@ -39,6 +39,7 @@ The fourteen cards appear in this order:
 | VE3TTT | D-STAR DPLUS + g2_link | http://ve3ttt.dstargateway.org/ |
 | WL7CWI | D-STAR DPLUS + g2_link | https://wl7cwi.dstargateway.org/ |
 | W4CRL | D-STAR DPLUS + g2_link | https://w4crl.dstargateway.org/ |
+| K2BWK | D-STAR DPLUS + g2_link | https://k2bwk.dstargateway.org/ |
 | W1ATD Multimode | Pi-Star | http://stn4571.ip.irlp.net:41390/ |
 
 ## D-STAR gateways
@@ -151,3 +152,5 @@ v1.0.1 introduced DPLUS Remote Users and preserved WB1GOF's separate DPLUS and g
 WL7CWI was added October 30, 2026. Its DPLUS index.html and g2_link fs.html pages are retrieved separately over HTTPS. Source times use America/Anchorage and display in Eastern time. W1ATD remains the final card.
 
 W4CRL was added October 30, 2026 before W1ATD. The HTTPS root dashboard supplies DPLUS data, with fs.html configured for separate g2_link data. The dashboard timed out during installation; its page structure and assumed America/New_York source timezone need verification when it returns. Retrieval failures display offline with an error.
+
+K2BWK was added November 28, 2026 before W1ATD. Its framed dashboard exposes DPLUS at status.html and g2_link at fs.html. Both are fetched over HTTPS; the source clock uses America/New_York, matching the monitor’s Eastern display.

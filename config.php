@@ -151,6 +151,15 @@ $REFLECTORS = [
         'urls' => ['https://w4crl.dstargateway.org/'],
         'g2_urls' => ['https://w4crl.dstargateway.org/fs.html'],
     ],
+    'K2BWK' => [
+        'name' => 'K2BWK',
+        'type' => 'DPLUS_GATEWAY',
+        'timezone' => 'America/New_York',
+        'host' => 'k2bwk.dstargateway.org',
+        'dashboard_url' => 'https://k2bwk.dstargateway.org/',
+        'urls' => ['https://k2bwk.dstargateway.org/status.html'],
+        'g2_urls' => ['https://k2bwk.dstargateway.org/fs.html'],
+    ],
     'W1ATD_MULTIMODE' => [
         'name' => 'W1ATD Multimode',
         'type' => 'PISTAR',
