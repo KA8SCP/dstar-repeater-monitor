@@ -1,0 +1,11 @@
+[Unit]
+Description=Run D-STAR Repeater Monitor Collector Every Minute
+
+[Timer]
+OnCalendar=*-*-* *:*:15
+AccuracySec=1s
+Persistent=false
+Unit=dstar-repeater-collector.service
+
+[Install]
+WantedBy=timers.target
