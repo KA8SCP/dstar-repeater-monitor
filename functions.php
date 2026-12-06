@@ -1075,7 +1075,42 @@ function load_cache(string $key): ?array {
 
 function save_cache(string $key, array $data): void {
     $file = __DIR__.'/cache/'.preg_replace('/[^A-Za-z0-9_-]/','_',$key).'.json';
-    @file_put_contents($file, json_encode($data, JSON_UNESCAPED_SLASHES), LOCK_EX);
+    $tmp = null;
+
+    try {
+        $json = json_encode(
+            $data,
+            JSON_UNESCAPED_SLASHES |
+            JSON_INVALID_UTF8_SUBSTITUTE |
+            JSON_THROW_ON_ERROR
+        );
+
+        $tmp = tempnam(dirname($file), '.cache-');
+
+        if ($tmp === false ||
+            dirname($tmp) !== dirname($file)) {
+            throw new RuntimeException('Cache temporary file creation failed');
+        }
+
+        if (file_put_contents($tmp, $json) !== strlen($json)) {
+            throw new RuntimeException('Incomplete cache write');
+        }
+
+        if (!chmod($tmp, 0640)) {
+            throw new RuntimeException('Cache permission update failed');
+        }
+
+        if (!rename($tmp, $file)) {
+            throw new RuntimeException('Atomic cache replacement failed');
+        }
+
+    } catch (Throwable $e) {
+        error_log('Cache write failed: '.$key.' - '.$e->getMessage());
+    } finally {
+        if (is_string($tmp) && is_file($tmp)) {
+            @unlink($tmp);
+        }
+    }
 }
 
 
@@ -1145,8 +1180,8 @@ function parse_xlxd_module_list(string $html): array {
     return $modules;
 }
 
-function get_reflector(array $r): array {
-    $cached = load_cache($r['name']);
+function get_reflector(array $r, bool $force = false): array {
+    $cached = $force ? null : load_cache($r['name']);
     if ($cached) { $cached['cached']=true; return $cached; }
 
     $raw = fetch_any(
@@ -1365,9 +1400,9 @@ function get_reflector(array $r): array {
     return $s;
 }
 
-function all_reflectors(array $reflectors): array {
+function all_reflectors(array $reflectors, bool $force = false): array {
     $out=[];
-    foreach ($reflectors as $r) $out[] = normalize_card_times(get_reflector($r), $r['timezone'] ?? null);
+    foreach ($reflectors as $r) $out[] = normalize_card_times(get_reflector($r, $force), $r['timezone'] ?? null);
     return $out;
 }
 

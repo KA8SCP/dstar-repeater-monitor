@@ -1,8 +1,15 @@
 # Digital Repeater Monitor
 
-**Version 1.0.3 — September 30, 2026**
+**Version 1.0.4**
 
 Web-based monitoring for D-STAR DPLUS gateways, BrandMeister DMR, and Pi-Star multimode repeaters. This is a separate project from the D-STAR Reflector Monitor; the repository remains `KA8SCP/dstar-repeater-monitor`.
+
+## What's new in v1.0.4
+
+- A systemd timer schedules background repeater collection at second `:15` of every minute.
+- The collector publishes complete status snapshots atomically. The dashboard and status API serve cached results, and the history API reads stored observations and events.
+- History records at most one sample per minute window. Adjacent windows can each be recorded when collection completions are less than 60 seconds apart.
+- The supplied Apache rules block direct requests for internal PHP files, runtime data, development directories, and backup filenames.
 
 ## What's new in v1.0.3
 
@@ -54,7 +61,7 @@ Device status comes from the public `https://api.brandmeister.network/v2/device/
 
 The card displays frequencies, color code, hardware, firmware, master, location, last-seen time, and reported slot state. Device availability follows BrandMeister's 15-minute UTC `last_seen` window; a successful HTTP request alone does not establish a live repeater connection. Slot state on an offline device is explicitly labeled as last reported state.
 
-Last Heard uses the public Socket.IO `/lh` service behind https://brandmeister.network/#/lh?ContextID=312543. A read-only `searchHouse` request selects `ContextID=312543` and returns up to 25 records. PHP uses Engine.IO polling, so no persistent background service or extra package is required. The request has an eight-second overall budget plus a half-second best-effort session close. Results, including failures, are cached for 60 seconds.
+Last Heard uses the public Socket.IO `/lh` service behind https://brandmeister.network/#/lh?ContextID=312543. A read-only `searchHouse` request selects `ContextID=312543` and returns up to 25 records. The collector uses PHP Engine.IO polling for these reads. The request has an eight-second overall budget plus a half-second best-effort session close. Results, including failures, are cached for 60 seconds.
 
 A Last Heard failure appears in the activity section and does not change device availability. A profile failure similarly leaves device status intact. The upstream `/lh` interface may change independently of the REST API. Missing callsigns may use a published source ID; activity is not counted as connected users.
 
@@ -75,7 +82,7 @@ Pi-Star availability means that the public dashboard is reachable and recognizab
 
 Network-wide Last Heard combines the supported sources and displays repeater, callsign, message, module/mode, target, and time. The monitor preserves published information rather than manufacturing activity.
 
-Browser refresh and normal status caching default to 15 seconds. BrandMeister activity has a separate 60-second cache. SQLite history samples at most once per minute and retains 90 days by default. The `cache/` and `data/` directories must be writable by the web server.
+Browser refresh defaults to 15 seconds. Collector runs update the published snapshot on their own schedule. BrandMeister activity has a separate 60-second cache. SQLite history records at most one sample per minute window and retains 90 days by default. Page Viewers heartbeats continue to update their separate viewer database.
 
 Availability history records the monitor's observations. Source retrieval failures currently produce an offline status, so an outage in this history can reflect an API/dashboard access problem rather than a failed radio. Consult the card's error message.
 
@@ -87,7 +94,7 @@ Page Viewers sends a heartbeat every 30 seconds. An active page is one seen with
 
 IPv4 and IPv4-mapped IPv6 connections display IPv4 addresses. Native IPv6 connections display their IPv6 address in the same IP address table, with session counts and last-seen times. Addresses identify connections, not individual people. The endpoint uses REMOTE_ADDR and ignores forwarded headers. A reverse proxy may therefore appear as the viewer address unless the web server is explicitly configured to restore trusted client addresses.
 
-The public panel exposes active IPv4 and IPv6 addresses. Viewer records are stored in data/viewers.sqlite; protect the entire data directory from HTTP access. The included data/.htaccess does this when Apache overrides are enabled. Otherwise use deploy/dstar-repeater-data-protection.conf for the production path, or an equivalent rule for your server.
+The public panel exposes active IPv4 and IPv6 addresses. Viewer records are stored in data/viewers.sqlite; protect the entire data directory from HTTP access. The v1.0.4 Apache application protection configuration covers the data directory as well as cache, internal application files, and backup filenames. See Installation.
 
 ## Requirements
 
@@ -96,47 +103,33 @@ The public panel exposes active IPv4 and IPv6 addresses. Viewer records are stor
 - Outbound HTTP/HTTPS access and a working CA trust store.
 - Access to W1ATD's dashboard on TCP port 41390.
 
-## Installation and upgrade
+## Installation
 
-The existing production directory is `/var/www/xlxd/dstar-repeater`.
+Use a systemd-based Linux host with Apache 2.4 and PHP CLI, in addition to the PHP web runtime and extensions listed under Requirements.
 
-For a fresh installation, copy the application files and provide writable `cache/` and `data/` directories. For an upgrade, back up the existing application files and deploy all root-level PHP files together, including the new `gateway_support.php`, `viewers.php`, and `viewers_api.php`. Install `data/.htaccess` without replacing existing databases.
+1. Stage the release application files together and review `config.php` for your site. Create `cache/` and `data/`. Give the collector account write access to its runtime directories and the web account read access to the snapshot and history. If Page Viewers is enabled, its web endpoint also needs write access to the viewer database.
+2. Adjust the directory paths in `deploy/dstar-repeater-application-protection.conf` to match the installation. On Debian-style Apache installations, place it in `/etc/apache2/conf-available/`, enable it with `a2enconf dstar-repeater-application-protection`, then run `apache2ctl configtest` before reloading Apache. Verify direct HTTP requests for protected resources are denied.
+3. Review `deploy/dstar-repeater-collector.service` and `deploy/dstar-repeater-collector.timer`. The supplied service runs `/usr/bin/php` as `www-data:www-data` from `/var/www/xlxd/dstar-repeater`. Adjust the paths and account for your installation. Install both units in `/etc/systemd/system/`, run `systemctl daemon-reload`, and run `systemctl enable --now dstar-repeater-collector.timer`.
+4. The timer uses `OnCalendar=*-*-* *:*:15`, `AccuracySec=1s`, and `Persistent=false`. It schedules collection at second `:15` of each minute and skips runs missed while the timer was inactive.
+5. After a successful collection, check the collector journal, dashboard, snapshot freshness, status API, one-hour and 24-hour history, and Page Viewers heartbeat. Confirm the next unattended run succeeds.
 
-On the production Apache host, protect data before enabling viewers:
+## Upgrade from v1.0.3
 
-```sh
-sudo install -m 644 deploy/dstar-repeater-data-protection.conf /etc/apache2/conf-available/dstar-repeater-data-protection.conf
-sudo a2enconf dstar-repeater-data-protection
-sudo apache2ctl configtest && sudo systemctl reload apache2
-```
+Back up the installed application, site settings, Apache configuration, and any existing collector units outside the document root. Take consistent backups of the history and viewer SQLite databases using SQLite's backup mechanism. Verify the backups before cutover.
 
-Adjust the Directory path in that configuration for other installations. Verify a request to `/dstar-repeater/data/viewers.sqlite` is denied after the first viewer heartbeat creates the file.
+Run the regression suite against a staged copy of the release. Review site-specific settings before replacing `config.php`. Deploy all application PHP files together, preserve existing `cache/` and `data/`, and enable the Apache protections and collector timer as described above. Verify fresh snapshots and history across successive unattended runs. Check that dashboard and status requests leave collector cache and snapshot files unchanged.
 
-Review any site-specific configuration before replacing `config.php`. Preserve existing `data/` and `cache/` contents; no database migration is required. Allow at least 60 seconds for caches to refresh, then reload the browser. Do not include runtime cache files, databases, SSH keys, or development runtimes in Git.
+## Rollback
+
+Disable and stop the Repeater Monitor timer with `systemctl disable --now dstar-repeater-collector.timer`. Wait for any active collector service run to finish before replacing its source. Restore the prior complete application and site settings from the verified backup. Restore the corresponding unit configuration if applicable and reload systemd after unit changes. Keep Apache protections in effect and run `apache2ctl configtest` before any Apache reload.
+
+Preserve current SQLite databases during a source-only rollback. Restore a database backup separately if recovery requires it, since restoring an older copy discards newer records. Confirm the dashboard, APIs, viewer behavior, and collection mechanism expected by the restored version.
 
 ## Validation
 
-Run in the staged application directory before deployment:
+From a staged release checkout, run `bash tests/run_tests.sh` as an unprivileged user with PHP CLI, Node.js, and GNU `timeout` available. The suite creates its own disposable application copy. The accepted v1.0.4 baseline was 343 checks across 10 test files, including snapshot validation, atomic cache handling, history sampling, collector locking, and existing application and frontend behavior.
 
-```sh
-for f in *.php; do php -l "$f" || exit 1; done
-php tests/digital_repeaters_test.php
-php tests/brandmeister_heard_test.php
-php tests/v103_test.php
-node tests/frontend_test.cjs # optional Node.js UI checks
-```
-
-The tests use captured public fixtures and cover parsing, distinct identities, card order, Pi-Star local/gateway separation, timestamps, BrandMeister history decoding, and error handling. They do not establish live connectivity.
-
-Optional read-only live Last Heard check:
-
-```sh
-php -r 'require "functions.php"; echo json_encode(brandmeister_heard_snapshot(312543), JSON_PRETTY_PRINT), PHP_EOL;'
-```
-
-On September 29, 2026, both test suites and PHP lint passed on the production Linux server. The live BrandMeister check returned 25 records with no error. After deployment, the operator confirmed DMR Last Heard and the requested card placement.
-
-On September 30, 2026, the v1.0.3 parser, timestamp, viewer expiry, IPv4 mapping, and existing regression suites passed on Linux. Live VE3RXR and VE3TTT checks returned DPLUS 2.2t and g2_link 4.00 with activity from both sources.
+XLX839 acceptance also covered 10 unattended history samples, outage and recovery recording, 18 concurrent HTTPS requests, API and runtime isolation, Apache protection, four external dashboards, and six Repeater Monitor browser functional checks.
 
 ## Operational notes
 
@@ -147,7 +140,7 @@ On September 30, 2026, the v1.0.3 parser, timestamp, viewer expiry, IPv4 mapping
 
 ## Earlier release
 
-v1.0.1 introduced DPLUS Remote Users and preserved WB1GOF's separate DPLUS and g2_link information. Those features remain in v1.0.3.
+v1.0.1 introduced DPLUS Remote Users and preserved WB1GOF's separate DPLUS and g2_link information. Those features remain available in v1.0.4.
 
 WL7CWI was added October 30, 2026. Its DPLUS index.html and g2_link fs.html pages are retrieved separately over HTTPS. Source times use America/Anchorage and display in Eastern time. W1ATD remains the final card.
 

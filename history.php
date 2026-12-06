@@ -16,7 +16,7 @@ function history_record(array $statuses): void {
  $dir=__DIR__.'/data';if(!is_dir($dir))@mkdir($dir,0775,true);$lock=@fopen($dir.'/history-write.lock','c');
  if(!$lock){error_log('DSTAR history write skipped: cannot open lock file');return;}if(!@flock($lock,LOCK_EX|LOCK_NB)){fclose($lock);return;}
  try{$db=history_db();if(!$db)return;$now=time();$latest=$db->query('SELECT MAX(ts) FROM observations')->fetchColumn();
-  if($latest!==false&&$latest!==null&&($now-(int)$latest)<HISTORY_SAMPLE_SECONDS)return;
+  if($latest!==false&&$latest!==null&&intdiv($now,HISTORY_SAMPLE_SECONDS)<=intdiv((int)$latest,HISTORY_SAMPLE_SECONDS))return;
   $db->beginTransaction();try{$lastQ=$db->prepare('SELECT online FROM observations WHERE reflector=? ORDER BY ts DESC,id DESC LIMIT 1');$ins=$db->prepare('INSERT INTO observations(ts,reflector,type,online,response_ms,users,modules,peers) VALUES(?,?,?,?,?,?,?,?)');$evt=$db->prepare('INSERT INTO events(ts,reflector,event_type,message) VALUES(?,?,?,?)');
    foreach($statuses as $s){$lastQ->execute([$s['name']]);$prev=$lastQ->fetchColumn();$online=!empty($s['online'])?1:0;$ins->execute([$now,$s['name'],$s['type'],$online,$s['response_ms']??null,count($s['users']??[]),count($s['modules']??[]),count($s['peers']??[])]);if($prev!==false&&(int)$prev!==$online)$evt->execute([$now,$s['name'],$online?'recovery':'outage',$online?'Service recovered':'Service became unavailable']);}
    $db->commit();}catch(Throwable $e){if($db->inTransaction())$db->rollBack();error_log('DSTAR history write: '.$e->getMessage());return;}

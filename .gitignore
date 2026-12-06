@@ -6,3 +6,8 @@ data/*.sqlite*
 *.bak
 *.backup
 data/*.lock
+
+# Background collector runtime files
+data/snapshot.json
+data/.snapshot-*
+cache/.cache-*
