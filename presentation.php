@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__.'/functions.php';
 require_once __DIR__.'/snapshot.php';
+require_once __DIR__.'/dsync.php';
 
 function monitor_payload(array $reflectors): array {
     $snapshot = snapshot_read($reflectors);
@@ -30,7 +31,13 @@ function monitor_payload(array $reflectors): array {
     $users = 0;
     $modules = 0;
 
+    $inventory = array_column($reflectors, null, 'name');
     foreach ($statuses as &$s) {
+        $entry = $inventory[$s['name']] ?? [];
+        if (!empty($entry['admin_note'])) $s['admin_note'] = $entry['admin_note'];
+        if ($s['type'] === 'DPLUS_GATEWAY') {
+            $s['dsync'] = dsync_status($snapshot['dsync'] ?? null, $s['name'], time());
+        }
         $s['data_available'] = $available;
         $s['data_stale'] = $stale;
         $s['cache_age_seconds'] = $age;

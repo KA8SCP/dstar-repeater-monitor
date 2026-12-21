@@ -35,6 +35,7 @@ $REFLECTORS = [
 
     'K1HRO' => [
         'name' => 'K1HRO',
+        'admin_note' => 'Known outage — no ETR',
         'type' => 'DPLUS_GATEWAY',
         'timezone' => 'America/New_York',
         'host' => 'k1hro.dstargateway.org',
@@ -73,6 +74,7 @@ $REFLECTORS = [
 
     'KA1EAR' => [
         'name' => 'KA1EAR',
+        'admin_note' => 'Known outage — no ETR',
         'type' => 'DPLUS_GATEWAY',
         'timezone' => 'America/New_York',
         'host' => 'ka1ear.dstargateway.org',
@@ -147,8 +149,8 @@ $REFLECTORS = [
         // Confirm source clock when the dashboard becomes reachable.
         'timezone' => 'America/New_York',
         'host' => 'w4crl.dstargateway.org',
-        'dashboard_url' => 'https://w4crl.dstargateway.org/',
-        'urls' => ['https://w4crl.dstargateway.org/'],
+        'dashboard_url' => 'https://w4crl.dstargateway.org/dashboard/',
+        'urls' => ['https://w4crl.dstargateway.org/status.html'],
         'g2_urls' => ['https://w4crl.dstargateway.org/fs.html'],
     ],
     'K2BWK' => [
@@ -159,6 +161,15 @@ $REFLECTORS = [
         'dashboard_url' => 'https://k2bwk.dstargateway.org/',
         'urls' => ['https://k2bwk.dstargateway.org/status.html'],
         'g2_urls' => ['https://k2bwk.dstargateway.org/fs.html'],
+    ],
+    'TF3RPI' => [
+        'name' => 'TF3RPI',
+        'type' => 'DPLUS_GATEWAY',
+        'timezone' => 'Atlantic/Reykjavik',
+        'host' => 'tf3rpi.dstargateway.org',
+        'dashboard_url' => 'http://tf3rpi.dstargateway.org/',
+        'urls' => ['http://tf3rpi.dstargateway.org/'],
+        'admin_note' => 'Management transition — temporary HTTP dashboard',
     ],
     'W1ATD_MULTIMODE' => [
         'name' => 'W1ATD Multimode',

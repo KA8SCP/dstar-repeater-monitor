@@ -80,6 +80,8 @@ echo "=== ORIGINAL APPLICATION REGRESSION TESTS ==="
 
 run_test php tests/digital_repeaters_test.php
 
+run_test php tests/dsync_test.php
+
 run_test php tests/brandmeister_heard_test.php
 
 run_test php tests/v103_test.php
@@ -105,9 +107,9 @@ echo
 echo "=== REGRESSION SUITE SUMMARY ==="
 
 echo "Test files passed: $PASSED"
-echo "Test files expected: 10"
+echo "Test files expected: 11"
 
-test "$PASSED" -eq 10
+test "$PASSED" -eq 11
 
 echo "RESULT: ALL REGRESSION TEST FILES PASSED"
 
