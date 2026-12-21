@@ -1,8 +1,23 @@
 # Digital Repeater Monitor
 
-**Version 1.0.4**
+**Version 1.1.0**
 
 Web-based monitoring for D-STAR DPLUS gateways, BrandMeister DMR, and Pi-Star multimode repeaters. This is a separate project from the D-STAR Reflector Monitor; the repository remains `KA8SCP/dstar-repeater-monitor`.
+
+## What's new in v1.1.0
+
+- The header lists all 16 systems in card order using the names in `config.php`.
+- Each D-STAR card shows DSync separately from gateway availability and DPlus version. The DMR and multimode cards retain their existing fields.
+- TF3RPI uses an interim HTTP dashboard during its management transition. Its configured source timezone is `Atlantic/Reykjavik`. Confirm the source clock with the operator.
+- W4CRL links to the unified dashboard and reads DPlus from `/status.html` and g2_link from `/fs.html`.
+
+## Reading DSync and administrative notes
+
+The background collector shares one [DSync report](https://dsync.dstarusers.org/) across gateways. It reuses a successful fetch for five minutes in `cache/dsync.json`. Failed refreshes can retry on the next collector run. Browser refreshes read the snapshot.
+
+**Up to date**, **Updates needed** and **Dead GW (>90d)** reflect the source classifications. **Not listed** means the callsign was absent from the parsed report. **Unavailable** means there is no usable report. A failed refresh marks retained data stale immediately. A report also becomes stale 15 minutes after the earlier of generation and retrieval. A stale value describes the last observation.
+
+Set the optional `admin_note` in a repeater entry to display a message without overriding measured status. K1HRO and KA1EAR carry “Known outage — no ETR”. Remove the note when service returns.
 
 ## What's new in v1.0.4
 
@@ -29,7 +44,7 @@ Web-based monitoring for D-STAR DPLUS gateways, BrandMeister DMR, and Pi-Star mu
 
 ## Monitored repeaters
 
-The fifteen cards appear in this order:
+The sixteen cards appear in this order:
 
 | Repeater | Type | Dashboard |
 |---|---|---|
@@ -45,8 +60,9 @@ The fifteen cards appear in this order:
 | VE3RXR | D-STAR DPLUS + g2_link | http://ve3rxr.dstargateway.org/ |
 | VE3TTT | D-STAR DPLUS + g2_link | http://ve3ttt.dstargateway.org/ |
 | WL7CWI | D-STAR DPLUS + g2_link | https://wl7cwi.dstargateway.org/ |
-| W4CRL | D-STAR DPLUS + g2_link | https://w4crl.dstargateway.org/ |
+| W4CRL | D-STAR DPLUS + g2_link | https://w4crl.dstargateway.org/dashboard/ |
 | K2BWK | D-STAR DPLUS + g2_link | https://k2bwk.dstargateway.org/ |
+| TF3RPI | D-STAR DPLUS | http://tf3rpi.dstargateway.org/ |
 | W1ATD Multimode | Pi-Star | http://stn4571.ip.irlp.net:41390/ |
 
 ## D-STAR gateways
@@ -117,7 +133,7 @@ Use a systemd-based Linux host with Apache 2.4 and PHP CLI, in addition to the P
 
 Back up the installed application, site settings, Apache configuration, and any existing collector units outside the document root. Take consistent backups of the history and viewer SQLite databases using SQLite's backup mechanism. Verify the backups before cutover.
 
-Run the regression suite against a staged copy of the release. Review site-specific settings before replacing `config.php`. Deploy all application PHP files together, preserve existing `cache/` and `data/`, and enable the Apache protections and collector timer as described above. Verify fresh snapshots and history across successive unattended runs. Check that dashboard and status requests leave collector cache and snapshot files unchanged.
+Run the regression suite against a staged copy of the release. Update the Apache protection rule to include dsync.php and validate the configuration before reloading Apache. Review site-specific settings before replacing `config.php`. Deploy all application PHP files together, preserve existing `cache/` and `data/`, and enable the Apache protections and collector timer as described above. Verify fresh snapshots and history across successive unattended runs. Check that dashboard and status requests leave collector cache and snapshot files unchanged.
 
 ## Rollback
 
@@ -127,7 +143,7 @@ Preserve current SQLite databases during a source-only rollback. Restore a datab
 
 ## Validation
 
-From a staged release checkout, run `bash tests/run_tests.sh` as an unprivileged user with PHP CLI, Node.js, and GNU `timeout` available. The suite creates its own disposable application copy. The accepted v1.0.4 baseline was 343 checks across 10 test files, including snapshot validation, atomic cache handling, history sampling, collector locking, and existing application and frontend behavior.
+From a staged release checkout, run `bash tests/run_tests.sh` as an unprivileged user with PHP CLI, Node.js, and GNU `timeout` available. The suite creates its own disposable application copy. The v1.1.0 suite covers 11 test files, including snapshot validation, atomic cache handling, history sampling, collector locking, and existing application and frontend behavior.
 
 XLX839 acceptance also covered 10 unattended history samples, outage and recovery recording, 18 concurrent HTTPS requests, API and runtime isolation, Apache protection, four external dashboards, and six Repeater Monitor browser functional checks.
 
@@ -140,10 +156,10 @@ XLX839 acceptance also covered 10 unattended history samples, outage and recover
 
 ## Earlier release
 
-v1.0.1 introduced DPLUS Remote Users and preserved WB1GOF's separate DPLUS and g2_link information. Those features remain available in v1.0.4.
+v1.0.1 introduced DPLUS Remote Users and preserved WB1GOF's separate DPLUS and g2_link information. Those features remain available in v1.1.0.
 
 WL7CWI was added October 30, 2026. Its DPLUS index.html and g2_link fs.html pages are retrieved separately over HTTPS. Source times use America/Anchorage and display in Eastern time. W1ATD remains the final card.
 
-W4CRL was added October 30, 2026 before W1ATD. The HTTPS root dashboard supplies DPLUS data, with fs.html configured for separate g2_link data. The dashboard timed out during installation; its page structure and assumed America/New_York source timezone need verification when it returns. Retrieval failures display offline with an error.
+W4CRL uses America/New_York for its source clock. Verify that assumption against the native dashboard when investigating time differences.
 
 K2BWK was added November 28, 2026 before W1ATD. Its framed dashboard exposes DPLUS at status.html and g2_link at fs.html. Both are fetched over HTTPS; the source clock uses America/New_York, matching the monitor’s Eastern display.
