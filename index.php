@@ -27,7 +27,7 @@ section{padding:0 12px 12px}h3{font-size:13px;margin:5px 0 8px;color:#cbd5e1;bor
 </style>
 </head>
 <body>
-<header><div class="wrap"><div class="title">📡 Digital Repeater Monitor</div><div class="sub">D-STAR gateways · WB1GOF DMR 312543 · W1ATD Multimode</div></div></header>
+<header><div class="wrap"><div class="title">📡 Digital Repeater Monitor</div><div class="sub"><?= htmlspecialchars(implode(' · ', array_column($REFLECTORS, 'name')), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></div></div></header>
 <main class="wrap">
 <div id="alertbar" class="alertbar"></div>
 <div class="stats" id="stats"></div>
@@ -228,6 +228,9 @@ function serviceFields(r){
  const uptime=item('Uptime',r.uptime);
  if(r.type==='DPLUS_GATEWAY'){
   let out=state+item('DPLUS Version',r.dplus_version)+item('Response',r.response_ms!==null&&r.response_ms!==undefined?r.response_ms+' ms':null);
+  const sync=r.dsync;
+  const expired=sync && (sync.stale || Date.now()>=sync.expires_at*1000);
+  out+=item('DSync',sync?.status ? (expired?'Stale · last reported '+sync.status:sync.status) : 'Unavailable');
   if(r.g2_link_version){
    out+=item('g2_link Version',r.g2_link_version);
    out+=item('g2 Dashboard',r.g2_dashboard_version);
@@ -374,6 +377,7 @@ function card(r){
   <section>
    <h3>Service</h3>
    <div class="servicegrid">${serviceFields(r)}</div>
+   ${r.admin_note?'<p><strong>Admin note</strong> · '+esc(r.admin_note)+'</p>':''}
   </section>
 
   <section>

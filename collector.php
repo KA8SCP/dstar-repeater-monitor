@@ -9,6 +9,7 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__.'/functions.php';
 require_once __DIR__.'/history.php';
 require_once __DIR__.'/snapshot.php';
+require_once __DIR__.'/dsync.php';
 
 umask(0027);
 
@@ -31,9 +32,11 @@ $timer = microtime(true);
 
 try {
     $statuses = all_reflectors($REFLECTORS, true);
+    $dsync = collect_dsync();
 
     $snapshot = [
         'schema' => SNAPSHOT_SCHEMA,
+        'dsync' => $dsync,
         'started_at' => $started,
         'collected_at' => time(),
         'statuses' => $statuses
